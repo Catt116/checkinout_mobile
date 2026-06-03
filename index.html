@@ -122,6 +122,15 @@
             font-weight: 600;
             color: rgb(148 163 184);
         }
+        .day-collapse-btn {
+            min-height: 2.75rem;
+            min-width: 2.75rem;
+            touch-action: manipulation;
+        }
+        .day-card-header {
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
         #toast-container {
             left: 1rem;
             right: 1rem;
@@ -490,6 +499,7 @@
 
         let lastStdChimeTriggered = false;
         let lastCumChimeTriggered = false;
+        let collapsedDayIndices = new Set();
 
         function getWeekStartSunday(refDate = new Date()) {
             const d = new Date(refDate);
@@ -677,6 +687,7 @@
                 daysData,
                 config: { ...config },
                 selectedDayIndex,
+                collapsedDayIndices: [...collapsedDayIndices],
                 ui: collectUIPreferences()
             };
         }
@@ -709,6 +720,9 @@
             selectedDayIndex = typeof payload.selectedDayIndex === 'number'
                 ? Math.min(Math.max(0, payload.selectedDayIndex), daysData.length - 1)
                 : getDefaultSelectedDayIndex();
+            collapsedDayIndices = new Set(
+                Array.isArray(payload.collapsedDayIndices) ? payload.collapsedDayIndices : []
+            );
             syncConfigToForm();
             applyUIPreferences(payload.ui || {});
             isHydrating = false;
@@ -1406,16 +1420,18 @@
             }
         }
 
-        function handleTimeSelectChange(index, field, part, value) {
-            const current = splitTime(daysData[index][field]);
-            if (part === 'hour') current.hour = value;
-            else current.minute = value;
+        function handleTimeSelectChange(index, field) {
+            const hourSel = document.getElementById(`time-hour-${index}-${field}`);
+            const minSel = document.getElementById(`time-minute-${index}-${field}`);
+            if (!hourSel || !minSel) return;
 
-            if (current.hour && current.minute) {
-                handleCellChange(index, field, `${current.hour}:${current.minute}`);
-            } else if (current.hour || current.minute) {
-                const preview = `${current.hour || '--'}:${current.minute || '--'}`;
-                updateTimeDisplayElement(index, field, preview);
+            const hour = hourSel.value;
+            const minute = minSel.value;
+
+            if (hour && minute) {
+                handleCellChange(index, field, `${hour}:${minute}`);
+            } else if (hour || minute) {
+                updateTimeDisplayElement(index, field, `${hour || '--'}:${minute || '--'}`);
             } else {
                 updateTimeDisplayElement(index, field, '');
             }
@@ -1453,9 +1469,9 @@
                         onchange="handleCellChange(${index}, '${field}', this.value)"
                         class="time-native-input w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl px-3 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-2">
                     <div class="flex gap-2 items-center">
-                        <select onchange="handleTimeSelectChange(${index}, '${field}', 'hour', this.value)" class="time-select" aria-label="${label} hour">${buildHourOptions(hour)}</select>
+                        <select id="time-hour-${index}-${field}" onchange="handleTimeSelectChange(${index}, '${field}')" class="time-select" aria-label="${label} hour">${buildHourOptions(hour)}</select>
                         <span class="text-xl font-bold text-slate-400">:</span>
-                        <select onchange="handleTimeSelectChange(${index}, '${field}', 'minute', this.value)" class="time-select" aria-label="${label} minute">${buildMinuteOptions(minute)}</select>
+                        <select id="time-minute-${index}-${field}" onchange="handleTimeSelectChange(${index}, '${field}')" class="time-select" aria-label="${label} minute">${buildMinuteOptions(minute)}</select>
                     </div>
                     <div class="flex flex-wrap gap-1.5 mt-2">${quickBtns}</div>
                 </div>
@@ -1469,11 +1485,42 @@
             triggerRecalculate();
         }
 
+        function isDayCollapsed(index) {
+            return collapsedDayIndices.has(index);
+        }
+
+        function updateCollapseButton(btn, index) {
+            if (!btn) return;
+            const collapsed = isDayCollapsed(index);
+            btn.setAttribute('aria-expanded', String(!collapsed));
+            btn.setAttribute('aria-label', collapsed ? 'Expand day details' : 'Collapse day details');
+            btn.title = collapsed ? 'Expand' : 'Collapse';
+            btn.innerHTML = `<i class="fa-solid fa-chevron-${collapsed ? 'down' : 'up'}"></i>`;
+        }
+
+        function setDayCollapsed(index, collapsed) {
+            if (collapsed) collapsedDayIndices.add(index);
+            else collapsedDayIndices.delete(index);
+
+            const body = document.getElementById(`day-body-${index}`);
+            const btn = document.getElementById(`day-collapse-btn-${index}`);
+            const card = document.getElementById(`day-card-${index}`);
+            if (body) body.classList.toggle('hidden', collapsed);
+            updateCollapseButton(btn, index);
+            if (card) card.classList.toggle('day-card-collapsed', collapsed);
+            scheduleSave();
+        }
+
+        function toggleDayCollapse(index) {
+            setDayCollapsed(index, !isDayCollapsed(index));
+        }
+
         function selectActiveRow(index) {
             selectedDayIndex = index;
             lastStdChimeTriggered = false;
             lastCumChimeTriggered = false;
-            
+            collapsedDayIndices.delete(index);
+
             renderTable();
             updateOptimizer();
             showToast(`Active target tracking shifted to ${getDayFullLabel(daysData[index].dayName)}`, "info");
@@ -1616,16 +1663,26 @@
                 const balanceClass = day.balance > 0
                     ? 'text-pink-600 dark:text-pink-400'
                     : 'text-emerald-600 dark:text-emerald-400';
+                const isCollapsed = isDayCollapsed(index);
 
                 const cardHtml = `
-                    <article class="rounded-xl border-2 transition-all ${isActive ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 shadow-md shadow-indigo-500/10' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950'}">
-                        <header class="flex items-start justify-between gap-2 p-3 border-b border-slate-200/80 dark:border-slate-800">
-                            <div>
+                    <article id="day-card-${index}" class="rounded-xl border-2 transition-all ${isActive ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 shadow-md shadow-indigo-500/10' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950'}${isCollapsed ? ' day-card-collapsed' : ''}">
+                        <header class="day-card-header flex items-start justify-between gap-2 p-3 ${isCollapsed ? '' : 'border-b border-slate-200/80 dark:border-slate-800'}"
+                            onclick="toggleDayCollapse(${index})" role="button" tabindex="0"
+                            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDayCollapse(${index});}">
+                            <div class="min-w-0 flex-1">
                                 <p class="text-base font-bold text-slate-900 dark:text-white">${day.date} <span class="text-slate-500 dark:text-slate-400">${day.dayName}</span></p>
                                 <p class="text-xs mt-1 font-mono font-semibold text-indigo-700 dark:text-indigo-300 leading-snug">${renderDayTimesSummary(day)}</p>
                                 <p class="text-[11px] mt-0.5 font-mono ${gapDisplay.css}">Gap ${gapDisplay.text}${gapDisplay.hint ? ' · ' + gapDisplay.hint : ''}</p>
+                                <p class="text-[10px] mt-1 font-mono text-slate-500 dark:text-slate-400">Worked ${workedVal} · Bal <span class="${balanceClass}">${balanceVal}</span></p>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0">
+                            <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                                <button type="button" id="day-collapse-btn-${index}"
+                                    onclick="toggleDayCollapse(${index})"
+                                    class="day-collapse-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                                    aria-expanded="${!isCollapsed}" aria-label="${isCollapsed ? 'Expand day details' : 'Collapse day details'}">
+                                    <i class="fa-solid fa-chevron-${isCollapsed ? 'down' : 'up'}"></i>
+                                </button>
                                 <button type="button" onclick="selectActiveRow(${index})"
                                     class="time-quick-btn px-3 py-2 rounded-xl text-xs font-bold ${isActive ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}"
                                     aria-label="Set as active day">
@@ -1639,21 +1696,23 @@
                                 </label>
                             </div>
                         </header>
-                        <div class="grid grid-cols-3 gap-2 p-3 text-center text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
-                            <div><span class="block text-lg font-mono text-slate-700 dark:text-slate-200 normal-case">${requiredVal}</span>Required</div>
-                            <div><span class="block text-lg font-mono font-bold text-slate-900 dark:text-white normal-case">${workedVal}</span>Worked</div>
-                            <div><span class="block text-lg font-mono font-extrabold ${balanceClass} normal-case">${balanceVal}</span>Balance</div>
-                        </div>
-                        <div class="px-3 pb-3 space-y-3">
-                            <p class="text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">Session 1</p>
-                            <div class="grid grid-cols-1 gap-2">
-                                ${renderTimeField(index, 's1In', 'Check in')}
-                                ${renderTimeField(index, 's1Out', 'Check out')}
+                        <div id="day-body-${index}" class="${isCollapsed ? 'hidden' : ''}">
+                            <div class="grid grid-cols-3 gap-2 p-3 text-center text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800/80">
+                                <div><span class="block text-lg font-mono text-slate-700 dark:text-slate-200 normal-case">${requiredVal}</span>Required</div>
+                                <div><span class="block text-lg font-mono font-bold text-slate-900 dark:text-white normal-case">${workedVal}</span>Worked</div>
+                                <div><span class="block text-lg font-mono font-extrabold ${balanceClass} normal-case">${balanceVal}</span>Balance</div>
                             </div>
-                            <p class="text-[10px] font-bold uppercase text-violet-600 dark:text-violet-400 tracking-wider pt-1">Session 2</p>
-                            <div class="grid grid-cols-1 gap-2">
-                                ${renderTimeField(index, 's2In', 'Check in')}
-                                ${renderTimeField(index, 's2Out', 'Check out')}
+                            <div class="px-3 pb-3 pt-3 space-y-3">
+                                <p class="text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">Session 1</p>
+                                <div class="grid grid-cols-1 gap-2">
+                                    ${renderTimeField(index, 's1In', 'Check in', day.s1In)}
+                                    ${renderTimeField(index, 's1Out', 'Check out', day.s1Out)}
+                                </div>
+                                <p class="text-[10px] font-bold uppercase text-violet-600 dark:text-violet-400 tracking-wider pt-1">Session 2</p>
+                                <div class="grid grid-cols-1 gap-2">
+                                    ${renderTimeField(index, 's2In', 'Check in', day.s2In)}
+                                    ${renderTimeField(index, 's2Out', 'Check out', day.s2Out)}
+                                </div>
                             </div>
                         </div>
                     </article>
