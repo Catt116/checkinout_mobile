@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Check-In/Out Balance Calculator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Inter & Orbitron -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Orbitron', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar styling to make the scroll view look beautiful in light/dark themes */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(148, 163, 184, 0.08);
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-track {
+            background: rgba(30, 41, 59, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.55);
+        }
+
+        /* Mobile-first layout & touch-friendly time entry */
+        body {
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .time-native-input {
+            flex: 1;
+            min-height: 3rem;
+            font-size: 1.125rem;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .time-select {
+            flex: 1;
+            min-height: 3rem;
+            font-size: 1.125rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.75rem;
+            border: 1px solid rgb(226 232 240);
+            background: white;
+            color: rgb(15 23 42);
+            font-family: ui-monospace, monospace;
+            touch-action: manipulation;
+        }
+        .dark .time-select {
+            border-color: rgb(30 41 59);
+            background: rgb(15 23 42);
+            color: rgb(241 245 249);
+        }
+        .time-quick-btn {
+            min-height: 2.75rem;
+            min-width: 2.75rem;
+            touch-action: manipulation;
+        }
+        .time-selected-display {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding: 0.625rem 0.75rem;
+            margin-bottom: 0.5rem;
+            border-radius: 0.75rem;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(139, 92, 246, 0.08));
+            border: 1px solid rgba(99, 102, 241, 0.25);
+        }
+        .dark .time-selected-display {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(139, 92, 246, 0.12));
+            border-color: rgba(129, 140, 248, 0.35);
+        }
+        .time-selected-display.is-empty {
+            background: rgba(148, 163, 184, 0.12);
+            border-color: rgba(148, 163, 184, 0.25);
+        }
+        .dark .time-selected-display.is-empty {
+            background: rgba(51, 65, 85, 0.5);
+            border-color: rgba(71, 85, 105, 0.5);
+        }
+        .time-selected-value {
+            font-size: 1.5rem;
+            line-height: 1.2;
+            font-weight: 800;
+            font-family: ui-monospace, monospace;
+            letter-spacing: 0.05em;
+            color: rgb(79 70 229);
+        }
+        .dark .time-selected-value {
+            color: rgb(165 180 252);
+        }
+        .time-selected-display.is-empty .time-selected-value {
+            font-size: 1rem;
+            font-weight: 600;
+            color: rgb(148 163 184);
+        }
+        #toast-container {
+            left: 1rem;
+            right: 1rem;
+            top: auto;
+            bottom: calc(1rem + env(safe-area-inset-bottom));
+            align-items: stretch;
+        }
+        @media (min-width: 640px) {
+            #toast-container {
+                left: auto;
+                right: 1.25rem;
+                top: 1.25rem;
+                bottom: auto;
+                align-items: flex-end;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-full font-sans antialiased transition-colors duration-300 pb-4">
+
+    <nav class="border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/80 backdrop-blur sticky top-0 z-50 px-4 py-3 transition-colors duration-300" style="padding-top: max(0.75rem, env(safe-area-inset-top));">
+        <div class="max-w-lg mx-auto space-y-3">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="bg-gradient-to-tr from-indigo-500 to-violet-600 p-2 rounded-xl shadow-lg shadow-indigo-500/20 shrink-0">
+                        <i class="fa-solid fa-clock-rotate-left text-lg text-white"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                            Check-in/out Calculator
+                        </h1>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Mobile · Dual targets</p>
+                    </div>
+                </div>
+                <button onclick="toggleDarkMode()" class="time-quick-btn p-2.5 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl transition-all shrink-0" title="Toggle Theme" aria-label="Toggle theme">
+                    <i id="theme-icon" class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+            <div class="flex gap-2 overflow-x-auto pb-0.5 -mx-1 px-1 scrollbar-none">
+                <button onclick="applyPreset('um')" class="shrink-0 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold shadow-md shadow-indigo-600/15">
+                    36h/wk
+                </button>
+                <button onclick="applyPreset('standard')" class="shrink-0 px-4 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold">
+                    40h/wk
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-lg mx-auto px-4 py-4 space-y-4">
+        
+        <!-- Live Toast Notification Container -->
+        <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+        <!-- Dashboard Statistics Rows -->
+        <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800/80 shadow-sm relative overflow-hidden group transition-colors duration-300">
+                <div class="absolute right-3 top-3 opacity-10 group-hover:opacity-20 transition-opacity">
+                    <i class="fa-solid fa-calendar-week text-4xl text-indigo-500"></i>
+                </div>
+                <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Weekly Required</p>
+                <div class="flex items-baseline gap-1 mt-2">
+                    <span id="stat-required" class="text-2xl font-bold text-slate-950 dark:text-white font-mono">36.00</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500 font-medium">hrs</span>
+                </div>
+                <div class="w-full bg-slate-100 dark:bg-slate-850 h-1.5 rounded-full mt-3 overflow-hidden">
+                    <div id="bar-required" class="bg-indigo-500 h-full rounded-full transition-all duration-500" style="width: 100%"></div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800/80 shadow-sm relative overflow-hidden group transition-colors duration-300">
+                <div class="absolute right-3 top-3 opacity-10 group-hover:opacity-20 transition-opacity">
+                    <i class="fa-solid fa-briefcase text-4xl text-emerald-500"></i>
+                </div>
+                <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Worked So Far</p>
+                <div class="flex items-baseline gap-1 mt-2">
+                    <span id="stat-worked" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 font-mono">12.74</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500 font-medium">hrs</span>
+                </div>
+                <div class="w-full bg-slate-100 dark:bg-slate-850 h-1.5 rounded-full mt-3 overflow-hidden">
+                    <div id="bar-worked" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 35.4%"></div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800/80 shadow-sm relative overflow-hidden group transition-colors duration-300">
+                <div class="absolute right-3 top-3 opacity-10 group-hover:opacity-20 transition-opacity">
+                    <i class="fa-solid fa-scale-unbalanced text-4xl text-amber-500"></i>
+                </div>
+                <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Remaining Balance</p>
+                <div class="flex items-baseline gap-1 mt-2">
+                    <span id="stat-balance" class="text-2xl font-bold text-amber-600 dark:text-amber-400 font-mono">23.26</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500 font-medium">hrs</span>
+                </div>
+                <div class="w-full bg-slate-100 dark:bg-slate-850 h-1.5 rounded-full mt-3 overflow-hidden">
+                    <div id="bar-balance" class="bg-amber-500 h-full rounded-full transition-all duration-500" style="width: 64.6%"></div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800/80 shadow-sm relative overflow-hidden group transition-colors duration-300">
+                <div class="absolute right-3 top-3 opacity-10 group-hover:opacity-20 transition-opacity">
+                    <i class="fa-solid fa-hourglass-half text-4xl text-pink-500"></i>
+                </div>
+                <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Accumulated Deficit</p>
+                <div class="flex items-baseline gap-1 mt-2">
+                    <span id="stat-deficit" class="text-2xl font-bold text-pink-600 dark:text-pink-400 font-mono">1.76</span>
+                    <span class="text-xs text-slate-400 dark:text-slate-500 font-medium">hrs</span>
+                </div>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-3 flex items-center gap-1 font-medium">
+                    <i class="fa-solid fa-triangle-exclamation text-pink-500"></i> Deficits carry forward to Target 2
+                </p>
+            </div>
+        </div>
+
+        <!-- Departure Optimizer Cockpit Container -->
+        <div class="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-xl shadow-md overflow-hidden relative transition-all duration-300">
+            <div class="h-1.5 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-violet-600"></div>
+            
+            <div class="p-4 space-y-5">
+                <div class="flex flex-col gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+                    <div>
+                        <span class="text-indigo-600 dark:text-indigo-400 text-xs font-bold uppercase tracking-wider">Departure Optimizer Cockpit</span>
+                        <h2 class="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5 flex items-center gap-2">
+                            <span id="selected-day-label">Tuesday 02/06</span>
+                            <span id="active-badge" class="px-2.5 py-0.5 text-[10px] bg-emerald-550/10 text-emerald-700 dark:text-emerald-400 rounded-full border border-emerald-500/20 font-bold animate-pulse">Active Focus</span>
+                        </h2>
+                    </div>
+
+                    <!-- Simulator Controls (mobile-friendly) -->
+                    <div class="w-full bg-slate-100 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                        <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 cursor-pointer font-semibold select-none">
+                            <input type="checkbox" id="use-realtime" checked onchange="toggleRealtime()" class="accent-indigo-500 h-5 w-5"> Use live clock
+                        </label>
+                        <div id="sim-time-manual" class="hidden space-y-2">
+                            <span class="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold">Simulator time</span>
+                            <input type="time" id="sim-time" value="15:30" onchange="triggerRecalculate()" class="time-native-input w-full bg-white dark:bg-slate-950 text-indigo-600 dark:text-indigo-300 border border-slate-200 dark:border-slate-800 rounded-xl px-3 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <div class="flex gap-2 items-center">
+                                <select id="sim-hour" onchange="syncSimFromSelects()" class="time-select"></select>
+                                <span class="text-lg font-bold text-slate-400">:</span>
+                                <select id="sim-minute" onchange="syncSimFromSelects()" class="time-select"></select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    
+                    <!-- TARGET 1: TODAY'S STAND-ALONE DAILY TARGET -->
+                    <div class="bg-slate-50 dark:bg-slate-900/40 p-5 rounded-xl border border-slate-200 dark:border-slate-850 flex flex-col justify-between transition-colors">
+                        <div>
+                            <div class="flex justify-between items-start">
+                                <span class="bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                                    Target 1: Today's 0-Balance
+                                </span>
+                                <span class="text-xs font-bold text-slate-450 dark:text-slate-500" id="lbl-goal-standard">Goal: 7.25 hrs</span>
+                            </div>
+                            
+                            <div class="my-4 text-center">
+                                <p class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-450 font-bold">Work Time Left</p>
+                                <p id="std-countdown" class="text-4xl font-mono font-black text-slate-850 dark:text-slate-100 tracking-wider my-1">00:00:00</p>
+                                <div id="std-context" class="text-xs text-indigo-600 dark:text-indigo-400 font-semibold">Calculating standard exit...</div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                            <!-- Target Leave Stats -->
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="text-slate-550 dark:text-slate-400 font-medium">Standard Leave Time:</span>
+                                <span id="std-leave-time" class="font-mono font-bold text-slate-900 dark:text-white text-sm">--:--</span>
+                            </div>
+                            <!-- Progress Bar -->
+                            <div class="w-full bg-slate-200 dark:bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-200 dark:border-slate-850">
+                                <div id="std-progress-bar" class="bg-indigo-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div class="flex justify-between text-[10px] text-slate-500 dark:text-slate-400 font-bold">
+                                <span id="std-lbl-in">In: --:--</span>
+                                <span id="std-lbl-progress">0% Completed</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TARGET 2: WEEK CUMULATIVE CATCH-UP TARGET -->
+                    <div class="bg-slate-50 dark:bg-slate-900/40 p-5 rounded-xl border border-slate-200 dark:border-slate-850 flex flex-col justify-between transition-colors">
+                        <div>
+                            <div class="flex justify-between items-start">
+                                <span class="bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                                    Target 2: Weekly 0-Balance
+                                </span>
+                                <span class="text-xs font-bold text-slate-450 dark:text-slate-500" id="lbl-goal-cumulative">Goal: 8.43 hrs</span>
+                            </div>
+
+                            <div class="my-4 text-center">
+                                <p class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-450 font-bold">Time Left for Week Catch-Up</p>
+                                <p id="cum-countdown" class="text-4xl font-mono font-black text-slate-850 dark:text-slate-100 tracking-wider my-1">00:00:00</p>
+                                <div id="cum-context" class="text-xs text-violet-600 dark:text-violet-400 font-semibold">Calculating weekly payoff exit...</div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                            <!-- Target Leave Stats -->
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="text-slate-550 dark:text-slate-400 font-medium">Weekly Catch-up Leave Time:</span>
+                                <span id="cum-leave-time" class="font-mono font-bold text-slate-900 dark:text-white text-sm">--:--</span>
+                            </div>
+                            <!-- Progress Bar -->
+                            <div class="w-full bg-slate-200 dark:bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-200 dark:border-slate-850">
+                                <div id="cum-progress-bar" class="bg-violet-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div class="flex justify-between text-[10px] text-slate-500 dark:text-slate-400 font-bold">
+                                <span id="cum-lbl-in">In: --:--</span>
+                                <span id="cum-lbl-progress">0% Completed</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                    
+                    <!-- Audio notification reminder panel -->
+                    <div class="flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/30 p-3 rounded-lg border border-slate-200 dark:border-slate-850">
+                        <div class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-bell text-indigo-500"></i>
+                            <div>
+                                <p class="text-xs font-bold text-slate-800 dark:text-slate-200">Audio Reminders</p>
+                                <p class="text-[10px] text-slate-500 dark:text-slate-400">Chime when target times are met</p>
+                            </div>
+                        </div>
+                        <button onclick="toggleAudio()" id="btn-audio" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-650 dark:text-slate-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all border border-slate-200 dark:border-transparent">
+                            <i class="fa-solid fa-bell-slash text-slate-400"></i> Disabled
+                        </button>
+                    </div>
+
+                    <!-- Custom Offset modifier -->
+                    <div class="flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/30 p-3 rounded-lg border border-slate-200 dark:border-slate-850">
+                        <div>
+                            <span class="text-xs text-slate-800 dark:text-slate-200 font-bold">Custom Extra Time Goal</span>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400">Fudge factor added/subtracted to daily hours</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 font-mono">
+                            <input type="number" id="custom-goal-input" step="0.1" value="0.0" onchange="triggerRecalculate()" inputmode="decimal" class="w-20 min-h-[2.75rem] bg-white dark:bg-slate-950 text-slate-950 dark:text-white rounded-xl border border-slate-200 dark:border-slate-800 p-2 text-base text-center focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold">
+                            <span class="text-xs text-slate-550 dark:text-slate-400 font-bold">hrs</span>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Weekly records — mobile card layout -->
+        <div class="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-xl shadow-sm overflow-hidden transition-colors duration-300">
+            <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 space-y-3">
+                <h2 class="font-bold text-sm text-slate-900 dark:text-slate-200 flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-week text-indigo-500"></i> Weekly Records
+                </h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                    Tap a day to set targets. Use the clock picker or hour/minute wheels for each punch.
+                </p>
+                <div class="flex flex-col gap-2">
+                    <label class="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase">Saved weeks</label>
+                    <select id="week-history-select" onchange="switchToWeek(this.value)"
+                        class="w-full time-select !min-h-[2.75rem] bg-white dark:bg-slate-900 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="goToCurrentWeek()" class="time-quick-btn px-3 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold">
+                        <i class="fa-solid fa-calendar-day"></i> This week
+                    </button>
+                    <button onclick="loadDemoData()" class="time-quick-btn px-3 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700">
+                        <i class="fa-solid fa-database"></i> Demo
+                    </button>
+                    <button onclick="resetToInitial()" class="time-quick-btn px-3 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700">
+                        <i class="fa-solid fa-arrows-rotate"></i> Reset
+                    </button>
+                    <button onclick="exportWeekData()" class="time-quick-btn px-3 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700">
+                        <i class="fa-solid fa-download"></i> Export
+                    </button>
+                    <button onclick="document.getElementById('import-file').click()" class="time-quick-btn px-3 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700">
+                        <i class="fa-solid fa-upload"></i> Import
+                    </button>
+                    <input type="file" id="import-file" accept=".json,application/json" class="hidden" onchange="importWeekData(this)">
+                </div>
+            </div>
+            <div id="week-cards" class="p-3 space-y-3">
+                <!-- Generated dynamically -->
+            </div>
+        </div>
+
+        <!-- Collapsible Configuration Area -->
+        <div class="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-xl shadow-sm overflow-hidden transition-colors duration-300">
+            <button onclick="toggleSettings()" class="w-full px-5 py-4 flex justify-between items-center hover:bg-slate-50/50 dark:hover:bg-slate-900/20 transition-colors focus:outline-none">
+                <span class="font-bold text-sm text-slate-900 dark:text-slate-200 flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-indigo-500"></i> System Threshold Settings
+                </span>
+                <i id="settings-chevron" class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform"></i>
+            </button>
+            
+            <div id="settings-panel" class="hidden px-5 pb-5 border-t border-slate-200 dark:border-slate-800/50 space-y-4 pt-4">
+                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Alter system requirement values to configure custom contract requirements or non-standard work policies.
+                </p>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-[10px] text-slate-500 dark:text-slate-450 uppercase font-bold">Mon-Thu Required</label>
+                        <div class="flex items-center gap-2 mt-1">
+                            <input type="number" id="cfg-req-mon-thu" step="0.05" value="7.25" onchange="updateSettings()" class="w-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 rounded p-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                            <span class="text-xs text-slate-550 dark:text-slate-400 shrink-0 font-medium">hrs</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 dark:text-slate-450 uppercase font-bold">Friday Required</label>
+                        <div class="flex items-center gap-2 mt-1">
+                            <input type="number" id="cfg-req-fri" step="0.05" value="7.00" onchange="updateSettings()" class="w-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 rounded p-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                            <span class="text-xs text-slate-550 dark:text-slate-400 shrink-0 font-medium">hrs</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 dark:text-slate-450 uppercase font-bold">Weekend Required</label>
+                        <div class="flex items-center gap-2 mt-1">
+                            <input type="number" id="cfg-req-weekend" step="0.05" value="0.00" onchange="updateSettings()" class="w-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 rounded p-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                            <span class="text-xs text-slate-550 dark:text-slate-400 shrink-0 font-medium">hrs</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 dark:text-slate-450 uppercase font-bold">Default Lunch (if not punched)</label>
+                        <div class="flex items-center gap-2 mt-1">
+                            <input type="number" id="cfg-lunch" step="0.1" value="1.5" onchange="updateSettings()" class="w-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 rounded p-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                            <span class="text-xs text-slate-550 dark:text-slate-400 shrink-0 font-medium">hrs</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer of Page -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 mt-8 py-5 bg-white dark:bg-slate-950 text-slate-500 dark:text-slate-400 text-xs transition-colors duration-300">
+        <div class="max-w-lg mx-auto px-4 flex flex-col gap-2 text-center">
+            <p>Designed for Check-in/out balancing & target optimization.</p>
+            <p>Mobile check-in/out balance calculator</p>
+        </div>
+    </footer>
+
+    <script>
+        const STORAGE_PREFIX = 'checkinout_v1';
+        const DAY_ABBR = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+        // Configuration Parameters
+        let config = {
+            reqMonThu: 7.25,  // 7 hours 15 mins
+            reqFri: 7.00,     // 7 hours
+            reqWeekend: 0.00,
+            standardLunch: 1.5, // fallback break when s1Out→s2In not punched yet
+            shortGapWorkThresholdMins: 60 // gap under 1h: add (60 − gap) minutes as work credit
+        };
+
+        let currentWeekKey = '';
+        let currentWeekStart = null;
+        let daysData = [];
+        let selectedDayIndex = 0;
+        let useRealtime = true;
+        let alarmEnabled = false;
+        let saveDebounceTimer = null;
+        let isHydrating = false;
+
+        let lastStdChimeTriggered = false;
+        let lastCumChimeTriggered = false;
+
+        function getWeekStartSunday(refDate = new Date()) {
+            const d = new Date(refDate);
+            d.setDate(d.getDate() - d.getDay());
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        function formatDDMM(date) {
+            const dd = String(date.getDate()).padStart(2, '0');
+            const mm = String(date.getMonth() + 1).padStart(2, '0');
+            return `${dd}/${mm}`;
+        }
+
+        function getWeekKeyFromStart(weekStart) {
+            const y = weekStart.getFullYear();
+            const m = String(weekStart.getMonth() + 1).padStart(2, '0');
+            const day = String(weekStart.getDate()).padStart(2, '0');
+            return `${STORAGE_PREFIX}_week_${y}-${m}-${day}`;
+        }
+
+        function parseWeekKeyToStart(weekKey) {
+            const match = weekKey.match(/_week_(\d{4})-(\d{2})-(\d{2})$/);
+            if (!match) return getWeekStartSunday();
+            return new Date(parseInt(match[1], 10), parseInt(match[2], 10) - 1, parseInt(match[3], 10));
+        }
+
+        function formatWeekLabel(weekKey) {
+            const start = parseWeekKeyToStart(weekKey);
+            const dd = String(start.getDate()).padStart(2, '0');
+            const mm = String(start.getMonth() + 1).padStart(2, '0');
+            const yyyy = start.getFullYear();
+            return `Week Sun ${dd}/${mm}/${yyyy}`;
+        }
+
+        function buildEmptyWeek(weekStart) {
+            const days = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(weekStart);
+                d.setDate(d.getDate() + i);
+                const dayName = DAY_ABBR[d.getDay()];
+                const isWeekend = dayName === 'SAT' || dayName === 'SUN';
+                days.push({
+                    date: formatDDMM(d),
+                    dayName,
+                    s1In: '', s1Out: '', s2In: '', s2Out: '',
+                    adjust: 0, worked: 0, balance: 0,
+                    isOff: isWeekend,
+                    label: isWeekend ? 'W' : ''
+                });
+            }
+            return days;
+        }
+
+        function mergeSavedDaysIntoWeek(savedDays, weekStart) {
+            const base = buildEmptyWeek(weekStart);
+            if (!Array.isArray(savedDays) || savedDays.length === 0) return base;
+            return base.map((row) => {
+                const match = savedDays.find(s =>
+                    s.date === row.date ||
+                    (s.dayName && s.dayName.toUpperCase() === row.dayName)
+                );
+                if (!match) return row;
+                return {
+                    ...row,
+                    s1In: match.s1In || '',
+                    s1Out: match.s1Out || '',
+                    s2In: match.s2In || '',
+                    s2Out: match.s2Out || '',
+                    isOff: !!match.isOff,
+                    label: match.label || (match.isOff ? 'W' : ''),
+                    adjust: match.adjust || 0
+                };
+            });
+        }
+
+        function getDefaultSelectedDayIndex() {
+            const todayStr = formatDDMM(new Date());
+            const todayIdx = daysData.findIndex(d => d.date === todayStr);
+            if (todayIdx !== -1) return todayIdx;
+            const activeIdx = daysData.findIndex(d => d.s1In && !d.s2Out && !d.isOff);
+            if (activeIdx !== -1) return activeIdx;
+            const monIdx = daysData.findIndex(d => d.dayName === 'MON');
+            return monIdx !== -1 ? monIdx : 0;
+        }
+
+        function getWeekIndex() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_PREFIX + '_index') || '[]');
+            } catch {
+                return [];
+            }
+        }
+
+        function updateWeekIndex(weekKey) {
+            const index = getWeekIndex();
+            if (!index.includes(weekKey)) {
+                index.push(weekKey);
+                index.sort();
+                localStorage.setItem(STORAGE_PREFIX + '_index', JSON.stringify(index));
+            }
+        }
+
+        function refreshWeekSelector() {
+            const select = document.getElementById('week-history-select');
+            if (!select) return;
+            const index = getWeekIndex();
+            const currentKey = getWeekKeyFromStart(getWeekStartSunday());
+            const allKeys = [...new Set([...index, currentWeekKey, currentKey])].sort();
+            select.innerHTML = allKeys.map(key => {
+                const selected = key === currentWeekKey ? 'selected' : '';
+                const isNow = key === currentKey ? ' (current)' : '';
+                return `<option value="${key}" ${selected}>${formatWeekLabel(key)}${isNow}</option>`;
+            }).join('');
+            select.value = currentWeekKey;
+        }
+
+        function syncConfigToForm() {
+            const monThu = document.getElementById('cfg-req-mon-thu');
+            const fri = document.getElementById('cfg-req-fri');
+            const weekend = document.getElementById('cfg-req-weekend');
+            const lunch = document.getElementById('cfg-lunch');
+            if (monThu) monThu.value = String(config.reqMonThu);
+            if (fri) fri.value = String(config.reqFri);
+            if (weekend) weekend.value = String(config.reqWeekend);
+            if (lunch) lunch.value = String(config.standardLunch);
+        }
+
+        function applyUIPreferences(prefs = {}) {
+            if (prefs.customGoal !== undefined) {
+                const el = document.getElementById('custom-goal-input');
+                if (el) el.value = prefs.customGoal;
+            }
+            if (prefs.useRealtime !== undefined) {
+                useRealtime = !!prefs.useRealtime;
+                const rt = document.getElementById('use-realtime');
+                if (rt) rt.checked = useRealtime;
+            }
+            if (prefs.simTime) {
+                const sim = document.getElementById('sim-time');
+                if (sim) sim.value = prefs.simTime;
+            }
+            updateSimTimeUI();
+            if (prefs.alarmEnabled !== undefined) {
+                alarmEnabled = !!prefs.alarmEnabled;
+                const btn = document.getElementById('btn-audio');
+                if (btn) {
+                    if (alarmEnabled) {
+                        btn.innerHTML = `<i class="fa-solid fa-bell text-emerald-500"></i> Enabled`;
+                        btn.className = "px-3 py-1.5 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-750 dark:text-emerald-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all border border-emerald-300 dark:border-emerald-500/30";
+                    } else {
+                        btn.innerHTML = `<i class="fa-solid fa-bell-slash text-slate-400"></i> Disabled`;
+                        btn.className = "px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-650 dark:text-slate-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all border border-slate-200 dark:border-transparent";
+                    }
+                }
+            }
+            if (prefs.darkMode !== undefined) {
+                const icon = document.getElementById('theme-icon');
+                if (prefs.darkMode) {
+                    document.documentElement.classList.add('dark');
+                    if (icon) icon.className = 'fa-solid fa-sun';
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    if (icon) icon.className = 'fa-solid fa-moon';
+                }
+            }
+        }
+
+        function collectUIPreferences() {
+            return {
+                customGoal: document.getElementById('custom-goal-input')?.value ?? '0',
+                useRealtime: document.getElementById('use-realtime')?.checked ?? true,
+                simTime: document.getElementById('sim-time')?.value ?? '',
+                alarmEnabled,
+                darkMode: document.documentElement.classList.contains('dark')
+            };
+        }
+
+        function buildSavePayload() {
+            return {
+                version: 1,
+                savedAt: new Date().toISOString(),
+                weekKey: currentWeekKey,
+                weekStartISO: currentWeekStart ? currentWeekStart.toISOString() : null,
+                daysData,
+                config: { ...config },
+                selectedDayIndex,
+                ui: collectUIPreferences()
+            };
+        }
+
+        function saveState() {
+            if (isHydrating || !currentWeekKey) return;
+            try {
+                const payload = buildSavePayload();
+                localStorage.setItem(currentWeekKey, JSON.stringify(payload));
+                updateWeekIndex(currentWeekKey);
+                localStorage.setItem(STORAGE_PREFIX + '_last_week', currentWeekKey);
+                refreshWeekSelector();
+            } catch (e) {
+                console.warn('Save failed', e);
+                showToast('Could not save — storage may be full', 'error');
+            }
+        }
+
+        function scheduleSave() {
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = setTimeout(saveState, 300);
+        }
+
+        function applyLoadedPayload(payload, weekKey, weekStart) {
+            isHydrating = true;
+            currentWeekKey = weekKey;
+            currentWeekStart = weekStart;
+            if (payload.config) Object.assign(config, payload.config);
+            daysData = mergeSavedDaysIntoWeek(payload.daysData || [], weekStart);
+            selectedDayIndex = typeof payload.selectedDayIndex === 'number'
+                ? Math.min(Math.max(0, payload.selectedDayIndex), daysData.length - 1)
+                : getDefaultSelectedDayIndex();
+            syncConfigToForm();
+            applyUIPreferences(payload.ui || {});
+            isHydrating = false;
+        }
+
+        function loadWeekByKey(weekKey, silent = false) {
+            const weekStart = parseWeekKeyToStart(weekKey);
+            const raw = localStorage.getItem(weekKey);
+            if (raw) {
+                try {
+                    const payload = JSON.parse(raw);
+                    applyLoadedPayload(payload, weekKey, weekStart);
+                    if (!silent) showToast(`Loaded ${formatWeekLabel(weekKey)}`, 'success');
+                    return true;
+                } catch (e) {
+                    console.warn('Corrupt week data', weekKey, e);
+                }
+            }
+            applyLoadedPayload({ daysData: buildEmptyWeek(weekStart) }, weekKey, weekStart);
+            selectedDayIndex = getDefaultSelectedDayIndex();
+            if (!silent) showToast(`New week: ${formatWeekLabel(weekKey)}`, 'info');
+            return false;
+        }
+
+        function switchToWeek(weekKey) {
+            if (!weekKey || weekKey === currentWeekKey) return;
+            saveState();
+            loadWeekByKey(weekKey);
+            lastStdChimeTriggered = false;
+            lastCumChimeTriggered = false;
+            calculateWorkedTimes();
+            renderTable();
+            updateDashboardStats();
+            updateOptimizer();
+            refreshWeekSelector();
+            saveState();
+        }
+
+        function goToCurrentWeek() {
+            const key = getWeekKeyFromStart(getWeekStartSunday());
+            const select = document.getElementById('week-history-select');
+            if (select) select.value = key;
+            switchToWeek(key);
+        }
+
+        function exportWeekData() {
+            saveState();
+            const payload = buildSavePayload();
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const label = formatWeekLabel(currentWeekKey).replace(/\s+/g, '_');
+            a.href = url;
+            a.download = `checkinout_${label}_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Week exported as JSON', 'success');
+        }
+
+        function importWeekData(input) {
+            const file = input.files && input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const payload = JSON.parse(e.target.result);
+                    if (!payload.daysData && !Array.isArray(payload)) {
+                        throw new Error('Invalid format');
+                    }
+                    const normalized = Array.isArray(payload) ? { daysData: payload, config: payload.config } : payload;
+                    const weekKey = normalized.weekKey || currentWeekKey;
+                    const weekStart = normalized.weekStartISO
+                        ? new Date(normalized.weekStartISO)
+                        : parseWeekKeyToStart(weekKey);
+                    applyLoadedPayload(normalized, weekKey, weekStart);
+                    lastStdChimeTriggered = false;
+                    lastCumChimeTriggered = false;
+                    calculateWorkedTimes();
+                    renderTable();
+                    updateDashboardStats();
+                    updateOptimizer();
+                    refreshWeekSelector();
+                    saveState();
+                    showToast('Import applied and saved', 'success');
+                } catch (err) {
+                    console.error(err);
+                    showToast('Import failed — invalid JSON file', 'error');
+                }
+                input.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        window.onload = function() {
+            isHydrating = true;
+            const todayStart = getWeekStartSunday();
+            const todayKey = getWeekKeyFromStart(todayStart);
+            const lastKey = localStorage.getItem(STORAGE_PREFIX + '_last_week');
+            const startKey = (lastKey && localStorage.getItem(lastKey)) ? lastKey : todayKey;
+            const restored = loadWeekByKey(startKey, true);
+            refreshWeekSelector();
+            isHydrating = false;
+            saveState();
+
+            calculateWorkedTimes();
+            renderTable();
+            updateDashboardStats();
+            updateOptimizer();
+            initSimSelects();
+            updateSimTimeUI();
+            const simTimeEl = document.getElementById('sim-time');
+            if (simTimeEl) simTimeEl.addEventListener('change', syncSelectsFromSimTime);
+            setInterval(gameLoop, 1000);
+            window.addEventListener('beforeunload', saveState);
+
+            showToast(
+                restored ? 'Restored your saved week data' : 'Ready — entries auto-save to this browser',
+                restored ? 'success' : 'info'
+            );
+        };
+
+        // Helper to convert time string (HH:MM) to total minutes from midnight
+        function timeToMinutes(timeStr) {
+            if (!timeStr || !timeStr.includes(':')) return null;
+            const parts = timeStr.trim().split(':');
+            if (parts.length < 2) return null;
+            const h = parseInt(parts[0], 10);
+            const m = parseInt(parts[1], 10);
+            if (isNaN(h) || isNaN(m)) return null;
+            return h * 60 + m;
+        }
+
+        // Helper to convert minutes from midnight to HH:MM format
+        function minutesToTime(totalMin) {
+            if (totalMin === null || totalMin < 0) return "--:--";
+            totalMin = Math.round(totalMin);
+            const h = Math.floor(totalMin / 60) % 24;
+            const m = totalMin % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+
+        // Helper to convert raw minutes to visual decimal hours (e.g., 364 mins -> 6.07 hrs)
+        function minutesToDecimalHours(mins) {
+            return parseFloat((mins / 60).toFixed(2));
+        }
+
+        // Helper to get daily standard requirement based on day of week
+        function getRequiredHoursForDay(dayName) {
+            if (dayName === 'FRI') return config.reqFri;
+            if (dayName === 'SAT' || dayName === 'SUN') return config.reqWeekend;
+            return config.reqMonThu;
+        }
+
+        // Raw minutes between session 1 out and session 2 in
+        function getRawSessionGapMins(s1OutMin, s2InMin) {
+            if (s1OutMin !== null && s2InMin !== null && s2InMin > s1OutMin) {
+                return s2InMin - s1OutMin;
+            }
+            return null;
+        }
+
+        // Gap under 1h: add (60 − gap) as work credit (e.g. 15m gap → +45m work; 45m gap → +15m work)
+        function getWorkGapMins(s1OutMin, s2InMin) {
+            const gap = getRawSessionGapMins(s1OutMin, s2InMin);
+            if (gap === null) return 0;
+            const threshold = config.shortGapWorkThresholdMins || 60;
+            if (gap < threshold) {
+                return threshold - gap;
+            }
+            return 0;
+        }
+
+        // Lunch gap: actual punched gap, or default when not yet punched
+        function getLunchBreakMins(s1OutMin, s2InMin) {
+            const gap = getRawSessionGapMins(s1OutMin, s2InMin);
+            if (gap !== null) return gap;
+            return Math.round((config.standardLunch || 1.5) * 60);
+        }
+
+        function computeDayWorkedMins(day, currentTimeMin) {
+            let worked = 0;
+            const s1InMin = timeToMinutes(day.s1In);
+            const s1OutMin = timeToMinutes(day.s1Out);
+            const s2InMin = timeToMinutes(day.s2In);
+            const s2OutMin = timeToMinutes(day.s2Out);
+            const useLive = currentTimeMin !== null && currentTimeMin !== undefined;
+
+            if (s1InMin !== null && s1OutMin !== null) {
+                worked += Math.max(0, s1OutMin - s1InMin);
+            } else if (useLive && s1InMin !== null && s1OutMin === null && currentTimeMin > s1InMin) {
+                worked += Math.max(0, currentTimeMin - s1InMin);
+            }
+
+            if (s2InMin !== null) {
+                if (s2OutMin !== null) {
+                    worked += Math.max(0, s2OutMin - s2InMin);
+                } else if (useLive && currentTimeMin > s2InMin) {
+                    worked += Math.max(0, currentTimeMin - s2InMin);
+                }
+            }
+
+            worked += getWorkGapMins(s1OutMin, s2InMin);
+            return worked;
+        }
+
+        function formatGapDisplay(gapMins, gapWorkedMins) {
+            if (gapMins === null) return { text: '--', css: 'text-slate-400 dark:text-slate-500', hint: '' };
+            const label = formatLunchLabel(gapMins);
+            if (gapWorkedMins > 0) {
+                return {
+                    text: label,
+                    css: 'text-emerald-700 dark:text-emerald-400 font-bold',
+                    hint: `+${formatLunchLabel(gapWorkedMins)} work (60m − gap)`
+                };
+            }
+            return {
+                text: label,
+                css: 'text-amber-700 dark:text-amber-400',
+                hint: 'lunch'
+            };
+        }
+
+        function formatLunchLabel(lunchMins) {
+            const h = Math.floor(lunchMins / 60);
+            const m = lunchMins % 60;
+            if (h > 0 && m > 0) return `${h}h ${m}m`;
+            if (h > 0) return `${h}h`;
+            return `${m}m`;
+        }
+
+        // Work phase for leave-time / countdown logic
+        function getDayWorkPhase(day) {
+            const s1InMin = timeToMinutes(day.s1In);
+            const s1OutMin = timeToMinutes(day.s1Out);
+            const s2InMin = timeToMinutes(day.s2In);
+            const s2OutMin = timeToMinutes(day.s2Out);
+
+            if (!day.s1In && !day.s2In) return 'idle';
+            if (s2OutMin !== null) return 'complete';
+            if (s2InMin !== null) return 'session2';
+            if (s1OutMin !== null) return 'between';
+            if (s1InMin !== null) return 'session1';
+            return 'idle';
+        }
+
+        function computeOptimizerWorkedMins(day, currentTimeMin) {
+            return computeDayWorkedMins(day, currentTimeMin);
+        }
+
+        // Projected clock-out to hit totalMinsNeeded (uses live clock during open session 1)
+        function solveTargetLeaveMin(day, totalMinsNeeded, currentTimeMin) {
+            const phase = getDayWorkPhase(day);
+            const s1InMin = timeToMinutes(day.s1In);
+            const s1OutMin = timeToMinutes(day.s1Out);
+            const s2InMin = timeToMinutes(day.s2In);
+            const s2OutMin = timeToMinutes(day.s2Out);
+
+            let s1WorkedMins = 0;
+            if (s1InMin !== null && s1OutMin !== null) {
+                s1WorkedMins = Math.max(0, s1OutMin - s1InMin);
+            }
+            const workGapMins = getWorkGapMins(s1OutMin, s2InMin);
+
+            if (phase === 'complete') {
+                return s2OutMin !== null ? s2OutMin : s1OutMin;
+            }
+            if (phase === 'session1') {
+                const currentWorked = computeDayWorkedMins(day, currentTimeMin);
+                const workRemaining = Math.max(0, totalMinsNeeded - currentWorked);
+                const lunchMins = getLunchBreakMins(null, null);
+                return currentTimeMin + workRemaining + lunchMins;
+            }
+            if (phase === 'session2') {
+                const currentWorked = computeDayWorkedMins(day, currentTimeMin);
+                const remaining = Math.max(0, totalMinsNeeded - currentWorked);
+                return currentTimeMin + remaining;
+            }
+            if (phase === 'between') {
+                const currentWorked = computeDayWorkedMins(day, currentTimeMin);
+                const lunchMins = getLunchBreakMins(s1OutMin, null);
+                const remaining = Math.max(0, totalMinsNeeded - currentWorked);
+                return s1OutMin + lunchMins + remaining;
+            }
+            return null;
+        }
+
+        function renderTargetPanel(prefix, targetLeavingMin, totalMinsNeeded, currentWorkedMins, currentTimeMin, day, phase, onMetCallback) {
+            const leaveEl = document.getElementById(`${prefix}-leave-time`);
+            const countdownEl = document.getElementById(`${prefix}-countdown`);
+            const contextEl = document.getElementById(`${prefix}-context`);
+            const progressBar = document.getElementById(`${prefix}-progress-bar`);
+            const progressLbl = document.getElementById(`${prefix}-lbl-progress`);
+            const inLbl = document.getElementById(`${prefix}-lbl-in`);
+
+            inLbl.innerText = `In: ${day.s2In || day.s1In || '--:--'}`;
+
+            if (phase === 'idle') {
+                leaveEl.innerText = '--:--';
+                countdownEl.innerText = '--:--:--';
+                countdownEl.className = "text-4xl font-mono font-black text-slate-850 dark:text-slate-100 tracking-wider my-1";
+                contextEl.innerText = 'Enter session 1 check-in to calculate targets';
+                progressBar.style.width = '0%';
+                progressLbl.innerText = '0% Completed';
+                return;
+            }
+
+            const workRemainingMins = Math.max(0, totalMinsNeeded - currentWorkedMins);
+            const dailyMet = workRemainingMins <= 0;
+            const progress = Math.min(100, Math.max(0, (currentWorkedMins / totalMinsNeeded) * 100));
+            progressBar.style.width = `${progress}%`;
+            progressLbl.innerText = `${progress.toFixed(1)}% Completed`;
+
+            if (phase === 'complete') {
+                leaveEl.innerText = minutesToTime(targetLeavingMin);
+                const metLabel = prefix === 'cum' ? 'Weekly catch-up met' : 'Daily target met';
+                const shortLabel = prefix === 'cum' ? 'weekly' : 'daily';
+                if (dailyMet) {
+                    countdownEl.innerText = 'COMPLETED';
+                    countdownEl.className = prefix === 'cum'
+                        ? "text-3xl font-mono font-extrabold text-violet-600 dark:text-violet-400 tracking-wider my-1 animate-pulse"
+                        : "text-3xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400 tracking-wider my-1 animate-pulse";
+                    contextEl.innerHTML = `<span class="${prefix === 'cum' ? 'text-violet-600 dark:text-violet-400' : 'text-emerald-600 dark:text-emerald-400'} font-bold"><i class="fa-solid fa-circle-check"></i> ${metLabel} (${minutesToDecimalHours(currentWorkedMins).toFixed(2)} hrs)</span>`;
+                    onMetCallback();
+                } else {
+                    const shortHrs = minutesToDecimalHours(workRemainingMins).toFixed(2);
+                    countdownEl.innerText = `${String(Math.floor(workRemainingMins / 60)).padStart(2, '0')}:${String(Math.floor(workRemainingMins % 60)).padStart(2, '0')}:00`;
+                    countdownEl.className = "text-4xl font-mono font-black text-pink-600 dark:text-pink-400 tracking-wider my-1";
+                    contextEl.innerHTML = `<span class="text-pink-600 dark:text-pink-400 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Short ${shortHrs} hrs (${shortLabel}) — left at ${minutesToTime(targetLeavingMin)}</span>`;
+                }
+                return;
+            }
+
+            leaveEl.innerText = minutesToTime(targetLeavingMin);
+
+            if (targetLeavingMin === null) {
+                countdownEl.innerText = '--:--:--';
+                contextEl.innerText = 'Incomplete check-in variables';
+                return;
+            }
+
+            let contextNote = '';
+            const lunchEstMins = phase === 'between'
+                ? getLunchBreakMins(timeToMinutes(day.s1Out), null)
+                : (phase === 'session1' ? getLunchBreakMins(null, null) : 0);
+
+            if (phase === 'session1') {
+                contextNote = ` · ${minutesToDecimalHours(currentWorkedMins).toFixed(2)}h done · leave ~${minutesToTime(targetLeavingMin)} (incl. est. ${formatLunchLabel(lunchEstMins)} lunch)`;
+            } else if (phase === 'between') {
+                contextNote = ` · ${minutesToDecimalHours(currentWorkedMins).toFixed(2)}h done · leave ~${minutesToTime(targetLeavingMin)} (incl. est. ${formatLunchLabel(lunchEstMins)} lunch)`;
+            } else if (phase === 'session2') {
+                contextNote = ` · ${minutesToDecimalHours(currentWorkedMins).toFixed(2)}h done · leave ~${minutesToTime(targetLeavingMin)}`;
+                const s1OutMin = timeToMinutes(day.s1Out);
+                const s2InMin = timeToMinutes(day.s2In);
+                if (s1OutMin !== null && s2InMin !== null) {
+                    const workGap = getWorkGapMins(s1OutMin, s2InMin);
+                    const lunchMins = getLunchBreakMins(s1OutMin, s2InMin);
+                    if (workGap > 0) {
+                        contextNote += ` (${formatLunchLabel(workGap)} short-gap work credit)`;
+                    } else if (lunchMins >= 60) {
+                        contextNote += ` (${formatLunchLabel(lunchMins)} lunch)`;
+                    }
+                }
+            }
+
+            if (dailyMet) {
+                countdownEl.innerText = 'COMPLETED';
+                countdownEl.className = prefix === 'cum'
+                    ? "text-3xl font-mono font-extrabold text-violet-600 dark:text-violet-400 tracking-wider my-1 animate-pulse"
+                    : "text-3xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400 tracking-wider my-1 animate-pulse";
+                const metMsg = prefix === 'cum' ? 'Weekly catch-up target met!' : 'Daily target met!';
+                contextEl.innerHTML = `<span class="${prefix === 'cum' ? 'text-violet-600 dark:text-violet-400' : 'text-emerald-600 dark:text-emerald-400'} font-bold"><i class="fa-solid fa-circle-check"></i> ${metMsg}</span>`;
+                onMetCallback();
+            } else {
+                const hoursLeft = Math.floor(workRemainingMins / 60);
+                const minsLeft = Math.floor(workRemainingMins % 60);
+                const secsLeft = 59 - (new Date().getSeconds());
+                countdownEl.innerText = `${String(hoursLeft).padStart(2, '0')}:${String(minsLeft).padStart(2, '0')}:${String(secsLeft).padStart(2, '0')}`;
+                countdownEl.className = "text-4xl font-mono font-black text-slate-850 dark:text-slate-100 tracking-wider my-1";
+                const label = prefix === 'std' ? 'Work hours left to hit daily 0-balance' : 'Work hours left for weekly catch-up';
+                contextEl.innerHTML = `${label}${contextNote}`;
+            }
+        }
+
+        // Core continuous loop for real-time timer calculations
+        function gameLoop() {
+            if (useRealtime) {
+                const now = new Date();
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mm = String(now.getMinutes()).padStart(2, '0');
+                const sim = document.getElementById('sim-time');
+                if (sim) sim.value = `${hh}:${mm}`;
+            }
+            updateOptimizer();
+        }
+
+        function calculateWorkedTimes() {
+            const simEl = document.getElementById('sim-time');
+            const simTimeMin = simEl ? timeToMinutes(simEl.value) : null;
+
+            daysData.forEach((day, index) => {
+                let requiredHours = getRequiredHoursForDay(day.dayName);
+                
+                // If marked off/leave and no times set, required is 0
+                if (day.isOff && !day.s1In && !day.s2In) {
+                    requiredHours = 0;
+                }
+
+                const s1OutMin = timeToMinutes(day.s1Out);
+                const s2InMin = timeToMinutes(day.s2In);
+                const gapMins = getRawSessionGapMins(s1OutMin, s2InMin);
+                const gapWorkedMins = getWorkGapMins(s1OutMin, s2InMin);
+
+                day.gapMins = gapMins;
+                day.gapWorked = minutesToDecimalHours(gapWorkedMins);
+
+                const useLiveClock = (index === selectedDayIndex && (
+                    (day.s1In && !day.s1Out) || (day.s2In && !day.s2Out)
+                ));
+                const workedMins = (!day.s1In && !day.s2In)
+                    ? 0
+                    : computeDayWorkedMins(day, useLiveClock ? simTimeMin : null);
+
+                day.worked = minutesToDecimalHours(workedMins);
+
+                const computedBalance = parseFloat((requiredHours - day.worked).toFixed(2));
+                day.balance = computedBalance < 0 ? 0 : computedBalance;
+            });
+        }
+
+        function updateDashboardStats() {
+            let totalRequired = 0;
+            let totalWorked = 0;
+            let totalDeficit = 0;
+
+            daysData.forEach((day) => {
+                const req = getRequiredHoursForDay(day.dayName);
+                totalRequired += req;
+                totalWorked += day.worked;
+                
+                // Deficits represent missed hours from past days in the week
+                if (day.balance > 0 && (day.s1Out || day.s2Out)) {
+                    totalDeficit += day.balance;
+                }
+            });
+
+            const totalRemaining = parseFloat((totalRequired - totalWorked).toFixed(2));
+            const positiveRemaining = totalRemaining < 0 ? 0 : totalRemaining;
+
+            // Render stats in high precision format (always 2 decimals)
+            document.getElementById('stat-required').innerText = totalRequired.toFixed(2);
+            document.getElementById('stat-worked').innerText = totalWorked.toFixed(2);
+            document.getElementById('stat-balance').innerText = positiveRemaining.toFixed(2);
+            document.getElementById('stat-deficit').innerText = totalDeficit.toFixed(2);
+
+            // Update Progress Bar visuals
+            const workedPercent = Math.min(100, (totalWorked / totalRequired) * 100);
+            const remainingPercent = Math.min(100, (positiveRemaining / totalRequired) * 100);
+
+            document.getElementById('bar-worked').style.width = `${workedPercent}%`;
+            document.getElementById('bar-balance').style.width = `${remainingPercent}%`;
+        }
+
+        function updateOptimizer() {
+            const day = daysData[selectedDayIndex];
+            if (!day) return;
+
+            document.getElementById('selected-day-label').innerText = `${getDayFullLabel(day.dayName)} ${day.date}`;
+
+            // Check if day is marked off
+            if (day.isOff && !day.s1In && !day.s2In) {
+                document.getElementById('active-badge').innerText = "Day Off";
+                document.getElementById('active-badge').className = "px-2.5 py-0.5 text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-450 rounded-full border border-slate-300 dark:border-slate-700 font-bold";
+                
+                document.getElementById('std-countdown').innerText = "00:00:00";
+                document.getElementById('cum-countdown').innerText = "00:00:00";
+                document.getElementById('std-context').innerText = "No Shift Scheduled.";
+                document.getElementById('cum-context').innerText = "No Shift Scheduled.";
+                return;
+            } else {
+                document.getElementById('active-badge').innerText = "Active Today";
+                document.getElementById('active-badge').className = "px-2.5 py-0.5 text-[10px] bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 rounded-full border border-emerald-300 dark:border-emerald-500/20 font-bold animate-pulse";
+            }
+
+            // Standard target for today
+            const standardRequiredToday = getRequiredHoursForDay(day.dayName);
+            
+            // Custom Goal offset modifier (overtime adjustment)
+            const customGoalInput = parseFloat(document.getElementById('custom-goal-input').value) || 0;
+            
+            const targetWorkedHoursToday = standardRequiredToday + customGoalInput;
+
+            // Find simulated / current time
+            const simTimeVal = document.getElementById('sim-time').value;
+            const currentTimeMin = timeToMinutes(simTimeVal) || 0;
+            const phase = getDayWorkPhase(day);
+            const currentWorkedMins = computeOptimizerWorkedMins(day, currentTimeMin);
+
+            // Cumulative weekly deficit before today
+            let weeklyDeficitMins = 0;
+            daysData.forEach((d, idx) => {
+                if (idx < selectedDayIndex) {
+                    const dReq = getRequiredHoursForDay(d.dayName);
+                    const dDeficit = dReq - d.worked;
+                    if (dDeficit > 0) {
+                        weeklyDeficitMins += (dDeficit * 60);
+                    }
+                }
+            });
+
+            const totalMinsNeededStd = targetWorkedHoursToday * 60;
+            const totalMinsNeededCum = totalMinsNeededStd + weeklyDeficitMins;
+
+            document.getElementById('lbl-goal-standard').innerText = `Goal: ${targetWorkedHoursToday.toFixed(2)} hrs`;
+            document.getElementById('lbl-goal-cumulative').innerText = `Goal: ${(totalMinsNeededCum / 60).toFixed(2)} hrs`;
+
+            const targetLeavingMinStd = solveTargetLeaveMin(day, totalMinsNeededStd, currentTimeMin);
+            const targetLeavingMinCum = solveTargetLeaveMin(day, totalMinsNeededCum, currentTimeMin);
+
+            renderTargetPanel('std', targetLeavingMinStd, totalMinsNeededStd, currentWorkedMins, currentTimeMin, day, phase, triggerStandardChime);
+            renderTargetPanel('cum', targetLeavingMinCum, totalMinsNeededCum, currentWorkedMins, currentTimeMin, day, phase, triggerCumulativeChime);
+        }
+
+        function triggerStandardChime() {
+            if (!alarmEnabled || lastStdChimeTriggered) return;
+            lastStdChimeTriggered = true;
+            showToast("Standard Daily Target met!", "success");
+            playNotificationSequence(false);
+        }
+
+        function triggerCumulativeChime() {
+            if (!alarmEnabled || lastCumChimeTriggered) return;
+            lastCumChimeTriggered = true;
+            showToast("Weekly Catch-up Target met! Week clean.", "success");
+            playNotificationSequence(true);
+        }
+
+        function playNotificationSequence(isCumulative) {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioContext();
+                if (isCumulative) {
+                    playBeep(ctx, 523.25, 0.1, 0);       // C5
+                    playBeep(ctx, 659.25, 0.1, 0.15);    // E5
+                    playBeep(ctx, 783.99, 0.3, 0.3);     // G5
+                } else {
+                    playBeep(ctx, 587.33, 0.1, 0);       // D5
+                    playBeep(ctx, 698.46, 0.25, 0.15);    // F5
+                }
+            } catch(e) {
+                console.error("Audio Context initialization failed: ", e);
+            }
+        }
+
+        function playBeep(ctx, freq, duration, delay) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0, ctx.currentTime + delay);
+            gain.gain.linearRampToValueAtTime(0.35, ctx.currentTime + delay + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + delay + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + delay);
+            osc.stop(ctx.currentTime + delay + duration);
+        }
+
+        function toggleAudio() {
+            alarmEnabled = !alarmEnabled;
+            scheduleSave();
+            const btn = document.getElementById('btn-audio');
+            if (alarmEnabled) {
+                btn.innerHTML = `<i class="fa-solid fa-bell text-emerald-500"></i> Enabled`;
+                btn.className = "px-3 py-1.5 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-750 dark:text-emerald-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all border border-emerald-300 dark:border-emerald-500/30";
+                showToast("Audio reminders enabled", "success");
+                
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if(AudioContext) {
+                    const ctx = new AudioContext();
+                    playBeep(ctx, 880, 0.15, 0);
+                }
+            } else {
+                btn.innerHTML = `<i class="fa-solid fa-bell-slash text-slate-400"></i> Disabled`;
+                btn.className = "px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-650 dark:text-slate-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-all border border-slate-200 dark:border-transparent";
+                showToast("Audio reminders muted", "info");
+            }
+        }
+
+        const TIME_QUICK_PRESETS = ['09:00', '12:00', '14:00', '18:00'];
+        const TIME_FIELD_LABELS = {
+            s1In: 'Session 1 check in',
+            s1Out: 'Session 1 check out',
+            s2In: 'Session 2 check in',
+            s2Out: 'Session 2 check out'
+        };
+
+        function normalizeTimeValue(val) {
+            if (!val || !String(val).trim()) return '';
+            const trimmed = String(val).trim();
+            const match = trimmed.match(/^(\d{1,2}):(\d{1,2})$/);
+            if (!match) return '';
+            const h = Math.min(23, Math.max(0, parseInt(match[1], 10)));
+            const m = Math.min(59, Math.max(0, parseInt(match[2], 10)));
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+
+        function formatTimeDisplay(val) {
+            if (!val || !String(val).trim()) return '—';
+            if (String(val).includes('--')) return String(val);
+            const normalized = normalizeTimeValue(val);
+            return normalized || '—';
+        }
+
+        function renderDayTimesSummary(day) {
+            return `S1 ${formatTimeDisplay(day.s1In)} → ${formatTimeDisplay(day.s1Out)} · S2 ${formatTimeDisplay(day.s2In)} → ${formatTimeDisplay(day.s2Out)}`;
+        }
+
+        function updateTimeDisplayElement(index, field, value) {
+            const el = document.getElementById(`time-display-${index}-${field}`);
+            if (!el) return;
+            const normalized = normalizeTimeValue(value);
+            el.textContent = formatTimeDisplay(normalized || value);
+            const box = el.closest('.time-selected-display');
+            if (box) {
+                box.classList.toggle('is-empty', !normalized);
+            }
+        }
+
+        function buildHourOptions(selected) {
+            let html = '<option value="">Hr</option>';
+            for (let i = 0; i < 24; i++) {
+                const v = String(i).padStart(2, '0');
+                html += `<option value="${v}"${selected === v ? ' selected' : ''}>${v}</option>`;
+            }
+            return html;
+        }
+
+        function buildMinuteOptions(selected) {
+            let html = '<option value="">Min</option>';
+            for (let i = 0; i < 60; i++) {
+                const v = String(i).padStart(2, '0');
+                html += `<option value="${v}"${selected === v ? ' selected' : ''}>${v}</option>`;
+            }
+            return html;
+        }
+
+        function splitTime(val) {
+            if (!val || !String(val).includes(':')) return { hour: '', minute: '' };
+            const parts = String(val).trim().split(':');
+            return {
+                hour: (parts[0] || '').padStart(2, '0').slice(0, 2),
+                minute: (parts[1] || '').padStart(2, '0').slice(0, 2)
+            };
+        }
+
+        function initSimSelects() {
+            const hSel = document.getElementById('sim-hour');
+            const mSel = document.getElementById('sim-minute');
+            if (hSel && hSel.options.length <= 1) hSel.innerHTML = buildHourOptions('');
+            if (mSel && mSel.options.length <= 1) mSel.innerHTML = buildMinuteOptions('');
+            syncSelectsFromSimTime();
+        }
+
+        function syncSelectsFromSimTime() {
+            const sim = document.getElementById('sim-time');
+            const hSel = document.getElementById('sim-hour');
+            const mSel = document.getElementById('sim-minute');
+            if (!sim || !hSel || !mSel) return;
+            const { hour, minute } = splitTime(sim.value);
+            hSel.value = hour;
+            mSel.value = minute;
+        }
+
+        function syncSimFromSelects() {
+            const hSel = document.getElementById('sim-hour');
+            const mSel = document.getElementById('sim-minute');
+            const sim = document.getElementById('sim-time');
+            if (!hSel || !mSel || !sim) return;
+            if (!hSel.value && !mSel.value) return;
+            sim.value = `${hSel.value || '00'}:${mSel.value || '00'}`;
+            triggerRecalculate();
+        }
+
+        function updateSimTimeUI() {
+            const panel = document.getElementById('sim-time-manual');
+            const sim = document.getElementById('sim-time');
+            if (!sim) return;
+            if (useRealtime) {
+                if (panel) panel.classList.add('hidden');
+                sim.disabled = true;
+            } else {
+                if (panel) panel.classList.remove('hidden');
+                sim.disabled = false;
+                syncSelectsFromSimTime();
+            }
+        }
+
+        function handleTimeSelectChange(index, field, part, value) {
+            const current = splitTime(daysData[index][field]);
+            if (part === 'hour') current.hour = value;
+            else current.minute = value;
+
+            if (current.hour && current.minute) {
+                handleCellChange(index, field, `${current.hour}:${current.minute}`);
+            } else if (current.hour || current.minute) {
+                const preview = `${current.hour || '--'}:${current.minute || '--'}`;
+                updateTimeDisplayElement(index, field, preview);
+            } else {
+                updateTimeDisplayElement(index, field, '');
+            }
+        }
+
+        function setTimeNow(index, field) {
+            const now = new Date();
+            const t = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            handleCellChange(index, field, t);
+        }
+
+        function renderTimeField(index, field, label, value) {
+            const normalized = normalizeTimeValue(value);
+            const { hour, minute } = splitTime(normalized);
+            const safeVal = normalized.replace(/"/g, '&quot;');
+            const displayText = formatTimeDisplay(normalized);
+            const isEmpty = !normalized;
+            const quickBtns = TIME_QUICK_PRESETS.map(t =>
+                `<button type="button" onclick="handleCellChange(${index}, '${field}', '${t}')" class="px-2 py-1 text-[10px] font-semibold rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">${t}</button>`
+            ).join('');
+            return `
+                <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 p-2.5" data-time-field="${field}">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">${label}</span>
+                        <div class="flex gap-1">
+                            <button type="button" onclick="setTimeNow(${index}, '${field}')" class="time-quick-btn px-2.5 py-1 text-[10px] font-bold rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Now</button>
+                            <button type="button" onclick="handleCellChange(${index}, '${field}', '')" class="time-quick-btn px-2.5 py-1 text-[10px] font-bold rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Clear</button>
+                        </div>
+                    </div>
+                    <div class="time-selected-display ${isEmpty ? 'is-empty' : ''}" aria-live="polite">
+                        <span class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Selected</span>
+                        <span id="time-display-${index}-${field}" class="time-selected-value">${displayText}</span>
+                    </div>
+                    <input type="time" value="${safeVal}"
+                        onchange="handleCellChange(${index}, '${field}', this.value)"
+                        class="time-native-input w-full bg-white dark:bg-slate-950 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-xl px-3 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-2">
+                    <div class="flex gap-2 items-center">
+                        <select onchange="handleTimeSelectChange(${index}, '${field}', 'hour', this.value)" class="time-select" aria-label="${label} hour">${buildHourOptions(hour)}</select>
+                        <span class="text-xl font-bold text-slate-400">:</span>
+                        <select onchange="handleTimeSelectChange(${index}, '${field}', 'minute', this.value)" class="time-select" aria-label="${label} minute">${buildMinuteOptions(minute)}</select>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 mt-2">${quickBtns}</div>
+                </div>
+            `;
+        }
+
+        function toggleRealtime() {
+            useRealtime = document.getElementById('use-realtime').checked;
+            updateSimTimeUI();
+            showToast(useRealtime ? "Synchronized with active local clock" : "Manual clock simulation activated", "info");
+            triggerRecalculate();
+        }
+
+        function selectActiveRow(index) {
+            selectedDayIndex = index;
+            lastStdChimeTriggered = false;
+            lastCumChimeTriggered = false;
+            
+            renderTable();
+            updateOptimizer();
+            showToast(`Active target tracking shifted to ${getDayFullLabel(daysData[index].dayName)}`, "info");
+            scheduleSave();
+        }
+
+        function handleCellChange(index, field, value) {
+            const isTimeField = Object.prototype.hasOwnProperty.call(TIME_FIELD_LABELS, field);
+            const stored = isTimeField ? normalizeTimeValue(value) : String(value).trim();
+            daysData[index][field] = stored;
+
+            if (selectedDayIndex !== index) {
+                selectedDayIndex = index;
+                lastStdChimeTriggered = false;
+                lastCumChimeTriggered = false;
+            }
+
+            calculateWorkedTimes();
+            renderTable();
+            updateDashboardStats();
+            updateOptimizer();
+            scheduleSave();
+
+            if (isTimeField) {
+                const day = daysData[index];
+                const friendly = TIME_FIELD_LABELS[field];
+                const msg = stored
+                    ? `${day.dayName} ${day.date}: ${friendly} → ${stored}`
+                    : `${day.dayName} ${day.date}: ${friendly} cleared`;
+                showToast(msg, stored ? 'success' : 'info');
+            }
+        }
+
+        function handleCheckboxChange(index, checked) {
+            daysData[index].isOff = checked;
+            calculateWorkedTimes();
+            updateDashboardStats();
+            updateOptimizer();
+            renderTable();
+            scheduleSave();
+        }
+
+        function triggerRecalculate() {
+            calculateWorkedTimes();
+            updateDashboardStats();
+            updateOptimizer();
+            scheduleSave();
+        }
+
+        function applyPreset(presetName) {
+            if (presetName === 'um') {
+                config.reqMonThu = 7.25;
+                config.reqFri = 7.00;
+                config.reqWeekend = 0.00;
+                document.getElementById('cfg-req-mon-thu').value = "7.25";
+                document.getElementById('cfg-req-fri').value = "7.00";
+                document.getElementById('cfg-req-weekend').value = "0.00";
+                showToast("Applied UM standard parameters", "success");
+            } else if (presetName === 'standard') {
+                config.reqMonThu = 8.00;
+                config.reqFri = 8.00;
+                config.reqWeekend = 0.00;
+                document.getElementById('cfg-req-mon-thu').value = "8.00";
+                document.getElementById('cfg-req-fri').value = "8.00";
+                document.getElementById('cfg-req-weekend').value = "0.00";
+                showToast("Applied Standard 40h standard parameters", "success");
+            }
+            triggerRecalculate();
+            scheduleSave();
+        }
+
+        function updateSettings() {
+            config.reqMonThu = parseFloat(document.getElementById('cfg-req-mon-thu').value) || 0;
+            config.reqFri = parseFloat(document.getElementById('cfg-req-fri').value) || 0;
+            config.reqWeekend = parseFloat(document.getElementById('cfg-req-weekend').value) || 0;
+            config.standardLunch = parseFloat(document.getElementById('cfg-lunch').value) || 1.5;
+            
+            showToast("Configurations modified successfully!", "success");
+            triggerRecalculate();
+        }
+
+        function toggleSettings() {
+            const panel = document.getElementById('settings-panel');
+            const chevron = document.getElementById('settings-chevron');
+            if (panel.classList.contains('hidden')) {
+                panel.classList.remove('hidden');
+                chevron.style.transform = "rotate(180deg)";
+            } else {
+                panel.classList.add('hidden');
+                chevron.style.transform = "rotate(0deg)";
+            }
+        }
+
+        function resetToInitial() {
+            if (!currentWeekStart) currentWeekStart = getWeekStartSunday();
+            daysData = buildEmptyWeek(currentWeekStart);
+            selectedDayIndex = getDefaultSelectedDayIndex();
+            lastStdChimeTriggered = false;
+            lastCumChimeTriggered = false;
+
+            triggerRecalculate();
+            renderTable();
+            saveState();
+            showToast("Week records reset completely.", "info");
+        }
+
+        function loadDemoData() {
+            if (!currentWeekStart) currentWeekStart = getWeekStartSunday();
+            const demoPunches = [
+                { dayName: 'SUN', s1In: '', s1Out: '', s2In: '', s2Out: '', isOff: true },
+                { dayName: 'MON', s1In: '09:27', s1Out: '12:00', s2In: '14:19', s2Out: '17:50', isOff: false },
+                { dayName: 'TUE', s1In: '09:17', s1Out: '12:01', s2In: '14:04', s2Out: '18:00', isOff: false },
+                { dayName: 'WED', s1In: '', s1Out: '', s2In: '', s2Out: '', isOff: false },
+                { dayName: 'THU', s1In: '', s1Out: '', s2In: '', s2Out: '', isOff: false },
+                { dayName: 'FRI', s1In: '', s1Out: '', s2In: '', s2Out: '', isOff: false },
+                { dayName: 'SAT', s1In: '', s1Out: '', s2In: '', s2Out: '', isOff: true }
+            ];
+            daysData = mergeSavedDaysIntoWeek(demoPunches, currentWeekStart);
+            selectedDayIndex = getDefaultSelectedDayIndex();
+            lastStdChimeTriggered = false;
+            lastCumChimeTriggered = false;
+
+            triggerRecalculate();
+            renderTable();
+            scheduleSave();
+            showToast("Sample records loaded for this week!", "success");
+        }
+
+        function renderTable() {
+            const container = document.getElementById('week-cards');
+            if (!container) return;
+            container.innerHTML = '';
+
+            daysData.forEach((day, index) => {
+                const isActive = index === selectedDayIndex;
+                const requiredVal = getRequiredHoursForDay(day.dayName).toFixed(2);
+                const workedVal = day.worked.toFixed(2);
+                const balanceVal = day.balance.toFixed(2);
+                const gapDisplay = formatGapDisplay(day.gapMins ?? null, (day.gapWorked || 0) * 60);
+                const balanceClass = day.balance > 0
+                    ? 'text-pink-600 dark:text-pink-400'
+                    : 'text-emerald-600 dark:text-emerald-400';
+
+                const cardHtml = `
+                    <article class="rounded-xl border-2 transition-all ${isActive ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 shadow-md shadow-indigo-500/10' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950'}">
+                        <header class="flex items-start justify-between gap-2 p-3 border-b border-slate-200/80 dark:border-slate-800">
+                            <div>
+                                <p class="text-base font-bold text-slate-900 dark:text-white">${day.date} <span class="text-slate-500 dark:text-slate-400">${day.dayName}</span></p>
+                                <p class="text-xs mt-1 font-mono font-semibold text-indigo-700 dark:text-indigo-300 leading-snug">${renderDayTimesSummary(day)}</p>
+                                <p class="text-[11px] mt-0.5 font-mono ${gapDisplay.css}">Gap ${gapDisplay.text}${gapDisplay.hint ? ' · ' + gapDisplay.hint : ''}</p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" onclick="selectActiveRow(${index})"
+                                    class="time-quick-btn px-3 py-2 rounded-xl text-xs font-bold ${isActive ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}"
+                                    aria-label="Set as active day">
+                                    <i class="fa-solid fa-bullseye"></i>
+                                </button>
+                                <label class="flex flex-col items-center gap-0.5 cursor-pointer" title="Day off">
+                                    <input type="checkbox" ${day.isOff ? 'checked' : ''}
+                                        onchange="handleCheckboxChange(${index}, this.checked)"
+                                        class="accent-indigo-500 h-5 w-5">
+                                    <span class="text-[9px] font-bold text-slate-500">Off</span>
+                                </label>
+                            </div>
+                        </header>
+                        <div class="grid grid-cols-3 gap-2 p-3 text-center text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                            <div><span class="block text-lg font-mono text-slate-700 dark:text-slate-200 normal-case">${requiredVal}</span>Required</div>
+                            <div><span class="block text-lg font-mono font-bold text-slate-900 dark:text-white normal-case">${workedVal}</span>Worked</div>
+                            <div><span class="block text-lg font-mono font-extrabold ${balanceClass} normal-case">${balanceVal}</span>Balance</div>
+                        </div>
+                        <div class="px-3 pb-3 space-y-3">
+                            <p class="text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">Session 1</p>
+                            <div class="grid grid-cols-1 gap-2">
+                                ${renderTimeField(index, 's1In', 'Check in')}
+                                ${renderTimeField(index, 's1Out', 'Check out')}
+                            </div>
+                            <p class="text-[10px] font-bold uppercase text-violet-600 dark:text-violet-400 tracking-wider pt-1">Session 2</p>
+                            <div class="grid grid-cols-1 gap-2">
+                                ${renderTimeField(index, 's2In', 'Check in')}
+                                ${renderTimeField(index, 's2Out', 'Check out')}
+                            </div>
+                        </div>
+                    </article>
+                `;
+                container.insertAdjacentHTML('beforeend', cardHtml);
+            });
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const id = 'toast_' + Math.random().toString(36).substring(2, 9);
+            
+            let iconClass = 'fa-circle-check text-emerald-500';
+            let borderClass = 'border-emerald-200 dark:border-emerald-500/20';
+            if (type === 'error') {
+                iconClass = 'fa-circle-xmark text-pink-500';
+                borderClass = 'border-pink-200 dark:border-pink-500/20';
+            } else if (type === 'info') {
+                iconClass = 'fa-circle-info text-sky-500';
+                borderClass = 'border-sky-200 dark:border-sky-500/20';
+            }
+
+            const toastHtml = `
+                <div id="${id}" class="flex items-center gap-2.5 bg-white dark:bg-slate-950 border ${borderClass} px-3.5 py-2.5 rounded-lg shadow-lg pointer-events-auto transition-all duration-300 translate-x-12 opacity-0">
+                    <i class="fa-solid ${iconClass}"></i>
+                    <p class="text-xs text-slate-800 dark:text-slate-200 font-bold">${message}</p>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', toastHtml);
+
+            setTimeout(() => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('translate-x-12', 'opacity-0');
+            }, 50);
+
+            setTimeout(() => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => el.remove(), 300);
+                }
+            }, 4000);
+        }
+
+        function getDayFullLabel(dayAbbr) {
+            const labels = {
+                'MON': 'Monday', 'TUE': 'Tuesday', 'WED': 'Wednesday', 
+                'THU': 'Thursday', 'FRI': 'Friday', 'SAT': 'Saturday', 'SUN': 'Sunday'
+            };
+            return labels[dayAbbr] || dayAbbr;
+        }
+
+        function toggleDarkMode() {
+            const isDarkNow = document.documentElement.classList.toggle('dark');
+            const icon = document.getElementById('theme-icon');
+            if (isDarkNow) {
+                icon.className = 'fa-solid fa-sun';
+                showToast("Switched to Deep Dark theme", "info");
+            } else {
+                icon.className = 'fa-solid fa-moon';
+                showToast("Switched to Deep Light theme", "info");
+            }
+            scheduleSave();
+        }
+    </script>
+</body>
+</html>
