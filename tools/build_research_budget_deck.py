@@ -314,6 +314,38 @@ def update_slide_5(slide) -> None:
     if not tables:
         raise RuntimeError("Slide 5 comparison table not found")
     table = tables[0]
+    left = table.cell(0, 0)
+    ltf = left.text_frame
+    ltf.clear()
+    ltf.word_wrap = True
+    ltf.margin_left = Inches(0.16)
+    ltf.margin_right = Inches(0.14)
+    ltf.margin_top = Inches(0.12)
+    ltf.margin_bottom = Inches(0.08)
+    left_specs = [
+        ("結餘轉為「開支」", 18, True, TEAL_2, 5),
+        ("《公共財政管理制度》將結餘視為「額外可用資金」", 14, True, INK, 6),
+        ("• 部門可編製補充預算", 14, False, INK, 4),
+        ("• 上年度結餘全數納入「備用撥款」", 14, False, INK, 6),
+        (
+            "實質效果：擴大部門當年的總開支能力，資金可滾動堆積。",
+            14,
+            True,
+            INK,
+            0,
+        ),
+    ]
+    for idx, (text, size, bold, color, after) in enumerate(left_specs):
+        p = ltf.paragraphs[0] if idx == 0 else ltf.add_paragraph()
+        p.space_after = Pt(after)
+        p.line_spacing = 0.95
+        r = p.add_run()
+        r.text = text
+        r.font.name = FONT_BODY
+        r.font.size = Pt(size)
+        r.font.bold = bold
+        r.font.color.rgb = rgb(color)
+
     right = table.cell(0, 1)
     tf = right.text_frame
     tf.clear()
